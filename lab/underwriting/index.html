@@ -6,7 +6,7 @@
 <meta name="description" content="Excel's answers, without Excel, for any AI. Ask a sample Excel underwriting model, unzipped into the small program someone actually wrote, the questions your IC will ask. Answers in seconds, every number from the model itself, never from the AI.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Underwriting Desk">
-<meta property="og:description" content="Excel's answers, without Excel, for any AI. A 52,148-formula sample Excel underwriting model, unzipped into the 951 hand-written formulas behind it, which still run. Ask it in plain English; every number comes from the model with the inputs behind it, never from the AI.">
+<meta property="og:description" content="Excel's answers, without Excel, for any AI. A 52,149-formula sample Excel underwriting model, unzipped into the 951 hand-written formulas behind it, which still run. Ask it in plain English; every number comes from the model with the inputs behind it, never from the AI.">
 <meta property="og:url" content="https://mjzou.com/lab/underwriting/">
 <meta property="og:image" content="https://mjzou.com/lab/underwriting/static/og.png">
 <meta property="og:image:width" content="1200">
@@ -87,7 +87,7 @@
             <h1 id="workspace-title">Ask this model what an IC would ask.</h1>
             <p class="lede demo-positioning"><b class="tag">Excel’s answers, without Excel, for any AI.</b> A sample acquisition model, built to be shared, unzipped from Excel into the small program someone actually wrote, which still runs. Ask in plain English and get answers in seconds. Every number comes from the model itself, with the inputs behind it, never from the AI.</p>
             <p id="workspace-subtitle" class="lede demo-instruction">Start with a question below. Each one runs the model live.</p>
-            <p class="lede demo-hire">Prefer your own assistant? <a href="/lab/underwriting/connect/">Ask it from Meta Muse, Claude or ChatGPT →</a><br><a href="/lab/exploded/">See this model drawn as an engine →</a><br><a href="/lab/underwriting/?ask=Explain%20the%20story%20on%20this%20site%20to%20me%2C%20in%20terms%20of%20my%20work." id="askStory">Have the desk tell you the story, in your terms →</a></p>
+            <p class="lede demo-hire">Prefer your own assistant? <a href="/lab/underwriting/connect/">Ask it from Meta Muse, Claude or ChatGPT →</a><br><a href="/lab/exploded/">See this model drawn as an engine →</a><br><a href="/lab/underwriting/?ask=Explain%20the%20story%20on%20this%20site%20to%20me%2C%20in%20terms%20of%20my%20work." id="askStory">Have the desk tell you the story, in your terms →</a><br><a href="https://hub.mjzou.com/download/Senior_Living_Acquisition_Model.xlsx" id="getWorkbook">Download the model as an Excel workbook, free →</a></p>
 
             <div id="preset-panel" class="demo-preset-panel" hidden>
               <p class="eyebrow demo-preset-kicker">START HERE · QUESTIONS AN IC ASKS, RUN LIVE</p>
@@ -97,6 +97,16 @@
             <div id="teach-panel" class="demo-preset-panel" hidden>
               <p class="eyebrow demo-preset-kicker">SEE THE DEAL UNDER STRESS</p>
               <div id="teach-list" class="demo-preset-list"></div>
+            </div>
+
+            <div id="own-panel" class="demo-preset-panel">
+              <p class="eyebrow demo-preset-kicker">YOUR OWN WORKBOOK · CHECK IT AND RUN IT</p>
+              <div class="demo-preset-list">
+                <button id="own-button" class="demo-preset-button" type="button">Check my workbook (.xlsx)</button>
+                <input id="own-file" type="file" accept=".xlsx,.xlsm" hidden>
+              </div>
+              <label class="demo-check-note demo-own-consent"><input id="own-use-model" type="checkbox"> Let an AI service read the formulas, labels and values around the first places the check lists, to explain each in a sentence. A sentence with a number your workbook does not hold is dropped.</label>
+              <p class="demo-check-note">The engine compiles your workbook in the cloud, checks its formulas against the values your file saved, stress-tests it with no Excel, and lists the cells worth a second look and its main inputs. Change one and the engine calculates the results; every number comes from your workbook's own formulas. You also get a two-page X-Ray and a private link an AI agent can use to run the model. Your file is not logged; it and its results are deleted after 7 days.</p>
             </div>
           </section>
 

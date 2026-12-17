@@ -1,5 +1,5 @@
 /* The story page (/). Three sticky stages draw the same workbook map with
-   WebGL: 52,148 formula cells at their real row and column. The reader's
+   WebGL: 52,149 formula cells at their real row and column. The reader's
    scroll is the clock: each stage maps its scroll position to a time t
    (step index + progress through that step) and draws the state at t. The
    blocks between stages (proof, asking backwards) are ordinary figures.
@@ -56,7 +56,7 @@
     const d = $("#sources"); d.open = true;
     if (!reduce) { e.preventDefault(); d.scrollIntoView({ behavior: "smooth", block: "start" }); history.replaceState(null, "", "#sources"); }
   });
-  $("#leadRuns").textContent = `${rev.scan.points.length} runs in ${Math.round(rev.scan.seconds)} seconds`;
+  { const sec = Math.round(rev.scan.seconds); $("#leadRuns").textContent = `${rev.scan.points.length} runs in ${sec} second${sec === 1 ? "" : "s"}`; }
   const SD = signoff.design, WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
   $("#dPts").textContent = fmt(SD.point_runs); $("#dIn").textContent = fmt(SD.inputs); $("#dMix").textContent = fmt(SD.mixed_runs);
   $("#dMov").textContent = `${WORD[SD.moved[0]] || SD.moved[0]} to ${WORD[SD.moved[1]] || SD.moved[1]}`;
@@ -268,7 +268,7 @@
     const L = shared.L = layoutMap(reg);
     const pos = shared.pos = new Float32Array(N * 2);
     for (let i = 0; i < N; i++) { const b = L.B[names[SH[i]]]; pos[2 * i] = b.x + (Cc[i] + 0.5) * L.s; pos[2 * i + 1] = b.y + (R[i] + 0.5) * L.s; }
-    // the compiled block and the 48 KB chip, drawn to scale (1,234,933 bytes -> 48,485)
+    // the compiled block and the 48 KB chip, drawn to scale (1,230,615 bytes -> 48,485)
     const m = isMobile();
     const G = Math.round(Math.min(reg.h * (m ? 0.92 : 0.74), reg.w * (m ? 0.44 : 0.42)));
     const y = reg.y + (reg.h - G) / 2;
@@ -282,7 +282,7 @@
     return true;
   }
 
-  // the dots start as the glyphs of "52,148" in the hero, exactly where the text is drawn
+  // the dots start as the glyphs of "52,149" in the hero, exactly where the text is drawn
   const hero = $(".hero"), heroN = $("#heroN");
   function glyphPositions(stageRect) {
     hero.style.setProperty("--lift", "0px");
@@ -367,7 +367,7 @@
   }
   /* chapter C overlays: the workbook outline, the chip's label, what the model knows, three places it runs, the next models */
   // the workbook and the compiled model, in bytes
-  const BOOK_BYTES = 1234933, MODEL_BYTES = 48485;
+  const BOOK_BYTES = 1230615, MODEL_BYTES = 48485;
   function placeC() {
     const m = isMobile(), reg = shared.region, G = shared.boxG, c = shared.chip;
     Object.assign($("#ghost").style, { left: G.x + "px", top: G.y + "px", width: G.w + "px", height: G.h + "px" });

@@ -3255,6 +3255,349 @@
     });
   }
 
+  /* ---------- the visitor's own workbook: a check, no chat turn ---------- */
+
+  // The report is the server's, word for word; this only lays it out. The
+  // file name and the report stay out of state.conversation, so neither is
+  // ever sent on to the narrator.
+  const CHECK_MAX_BYTES = 20 * 1024 * 1024;
+
+  // Every finding, folded: the places to look at first (with the AI reading
+  // when the visitor asked for one), then each rule's examples.
+  function findingsSection(report) {
+    const places = report.groups.reduce((sum, group) => sum + group.places, 0);
+    const box = foldSection(`All findings (${places.toLocaleString()})`);
+    const first = report.first || [];
+    if (first.length) {
+      const list = element('ol', { className: 'book-first' });
+      first.forEach((place) => {
+        const line = element('li');
+        line.append(element('strong', { text: `${place.sheet}!${place.cell}` }), document.createTextNode(` ${place.title}. ${place.do}`));
+        if (place.formula) line.append(element('code', { text: place.formula }));
+        if (place.explain) line.append(element('div', { className: 'check-explain', text: `AI reading: ${place.explain}` }));
+        list.append(line);
+      });
+      box.append(list);
+      if (Array.isArray(report.facts) && report.facts.length) box.append(checkAskBox(report.facts, report.facts_seal));
+    }
+    report.groups.forEach((group) => {
+      const section = element('section', { className: 'check-group' });
+      section.append(element('h4', { text: `${group.heading} (${group.places.toLocaleString()})` }));
+      group.items.forEach((item) => {
+        const entry = element('div', { className: 'check-item' });
+        entry.append(element('h5', { text: `${item.title} · ${item.places.toLocaleString()}` }), element('p', { text: item.do }));
+        const list = element('ul');
+        item.examples.forEach((example) => {
+          const line = element('li', { text: `${example.sheet}!${example.cell}: ${example.detail}. ` });
+          if (example.formula) line.append(element('code', { text: example.formula }));
+          list.append(line);
+        });
+        if (item.more) list.append(element('li', { text: `and ${item.more.toLocaleString()} more` }));
+        entry.append(list);
+        section.append(entry);
+      });
+      box.append(section);
+    });
+    box.append(element('p', { className: 'check-note', text: report.note }));
+    return box;
+  }
+
+  // Questions about the report go to this server's model with the facts the
+  // check sent back (the visitor ticked the box); nothing is kept server-side,
+  // so the facts and the turns so far travel with each question.
+  function checkAskBox(facts, seal) {
+    const box = element('section', { className: 'check-group check-ask' });
+    box.append(element('h4', { text: 'Ask about these places' }));
+    const log = element('div', { className: 'check-ask-log' });
+    const form = element('form', { className: 'check-ask-form' });
+    const input = element('input', { attrs: { type: 'text', maxlength: 500, placeholder: 'e.g. Why does E80 differ from F80?', 'aria-label': 'Your question about these places' } });
+    const button = element('button', { className: 'demo-preset-button', text: 'Ask', attrs: { type: 'submit' } });
+    form.append(input, button);
+    const history = [];
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const question = input.value.trim();
+      if (!question || button.disabled) return;
+      button.disabled = true;
+      log.append(element('p', { className: 'check-ask-q', text: question }));
+      const reply = element('p', { className: 'check-ask-a', text: 'Reading…' });
+      log.append(reply);
+      try {
+        const payload = await fetchJson('/api/health-ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, facts, seal, history }),
+        });
+        if (payload.answer) {
+          reply.textContent = `AI reading: ${payload.answer}`;
+          history.push({ question, answer: payload.answer });
+          if (history.length > 6) history.shift();
+        } else {
+          reply.textContent = payload.note || 'No answer is shown.';
+        }
+        input.value = '';
+      } catch (error) {
+        reply.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    box.append(log, form, element('p', { className: 'check-note', text: 'Answers come from the formulas and labels around the places above; one that names a number your workbook does not hold is not shown.' }));
+    return box;
+  }
+
+  // A visitor's own workbook as a model. Every number on this card is the
+  // engine's: the saved values the server read from the file, and the outputs
+  // the engine calculated. Nothing here goes to the narrator.
+  function ownNumber(value, unit) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return value === null || value === undefined ? '—' : String(value);
+    if (unit === 'percent') return `${(value * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+    if (unit === 'multiple') return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}x`;
+    return value.toLocaleString(undefined, { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 4 });
+  }
+
+  function ownField(input) {
+    const field = element('input', { attrs: { type: 'text', inputmode: 'decimal', 'aria-label': input.label } });
+    const scaled = input.unit === 'percent' && typeof input.value === 'number' ? input.value * 100 : input.value;
+    const shown = typeof scaled === 'number' ? String(Number(scaled.toFixed(4))) : scaled;
+    field.value = shown === null || shown === undefined ? '' : String(shown);
+    field.dataset.saved = field.value;
+    return field;
+  }
+
+  function ownRead(field, input) {
+    const text = field.value.trim().replace(/,/g, '').replace(/%$/, '');
+    if (typeof input.value !== 'number') return text;
+    const number = Number(text);
+    if (!text || !Number.isFinite(number)) throw new Error(`${input.label}: type a number`);
+    return input.unit === 'percent' ? number / 100 : number;
+  }
+
+  const VERDICT = {
+    passed: ['Passed', 'Our engine gets the same numbers as your workbook, and they held up under a stress test.'],
+    unverified: ['Unverified', 'Nothing looked wrong, but some cells could not be checked.'],
+    failed: ['Failed', 'Our engine and your workbook disagree somewhere. "How it was checked" below says where.'],
+    not_run: ['Not checked', 'The check stopped before it finished. Try the workbook again.'],
+  };
+
+  function foldSection(title) {
+    const box = element('details', { className: 'book-fold' });
+    box.append(element('summary', { text: title }));
+    return box;
+  }
+
+  function compactNumber(value, unit) {
+    if (unit === 'percent' || unit === 'multiple' || typeof value !== 'number' || Math.abs(value) < 1e4) return ownNumber(value, unit);
+    return value.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+  }
+
+  // One headline per kind (a rate, a multiple, an amount), in the catalog's order.
+  function keyOutputs(outputs) {
+    const shown = outputs.filter((output) => typeof output.value === 'number' && Number.isFinite(output.value));
+    const picked = ['percent', 'multiple', 'currency'].map((unit) => shown.find((output) => output.unit === unit)).filter(Boolean);
+    shown.forEach((output) => { if (picked.length < 3 && !picked.includes(output)) picked.push(output); });
+    return picked.slice(0, 3);
+  }
+
+  // The places to look at first, one line per kind of problem.
+  function topIssues(first) {
+    const kinds = new Map();
+    first.forEach((place) => {
+      const kind = kinds.get(place.title) || { title: place.title, do: place.do, cells: [] };
+      kind.cells.push(`${place.sheet}!${place.cell}`);
+      kinds.set(place.title, kind);
+    });
+    return [...kinds.values()];
+  }
+
+  function valueRow(label, note, ...values) {
+    const row = element('div', { className: 'book-row' });
+    const name = element('div', { className: 'book-row-label', text: label });
+    if (note) name.append(element('span', { text: note }));
+    row.append(name, ...values);
+    return row;
+  }
+
+  function tryInputs(book, model, keepDays) {
+    const box = foldSection(`Change inputs and recalculate (${model.inputs.length})`);
+    box.append(element('p', {
+      className: 'check-note',
+      text: model.picked_by === 'model'
+        ? 'An AI service picked these inputs from their labels; the engine confirmed each one moves a result.'
+        : 'The engine picked the inputs that move the results most; some may be settings rather than assumptions.',
+    }));
+    const fields = [];
+    const inputs = element('div', { className: 'book-rows' });
+    model.inputs.forEach((input) => {
+      const field = ownField(input);
+      const value = element('label', { className: 'book-row-value' });
+      value.append(field);
+      if (input.unit === 'percent') value.append(document.createTextNode('%'));
+      const row = valueRow(input.label, input.group, value);
+      fields.push([field, input, row]);
+      inputs.append(row);
+    });
+    const run = element('button', { className: 'demo-preset-button', text: 'Recalculate', attrs: { type: 'button' } });
+    const status = element('span', { className: 'demo-check-note', text: `Kept for ${keepDays} days, then deleted.` });
+    const actions = element('div', { className: 'own-actions' });
+    actions.append(run, status);
+    const results = element('div', { className: 'book-rows' });
+    results.append(valueRow('Result', '', element('div', { className: 'book-row-head', text: 'Saved' }), element('div', { className: 'book-row-head', text: 'New' })));
+    const after = {};
+    model.outputs.forEach((output) => {
+      const now = element('div', { className: 'book-row-num', text: '—' });
+      after[output.id] = [now, output];
+      results.append(valueRow(output.label, '', element('div', { className: 'book-row-num', text: ownNumber(output.value, output.unit) }), now));
+    });
+    run.addEventListener('click', async () => {
+      const changes = {};
+      try {
+        fields.forEach(([field, input, row]) => {
+          const edited = field.value !== field.dataset.saved;
+          row.classList.toggle('changed', edited);
+          if (edited) changes[input.id] = ownRead(field, input);
+        });
+      } catch (error) {
+        status.textContent = error.message;
+        return;
+      }
+      run.disabled = true;
+      status.textContent = 'Calculating…';
+      try {
+        const payload = await fetchJson(`/api/book/${book}/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: changes }),
+        });
+        Object.entries(after).forEach(([id, [cell, output]]) => { cell.textContent = ownNumber(payload.outputs[id], output.unit); });
+        const count = Object.keys(changes).length;
+        status.textContent = `${count} ${count === 1 ? 'input' : 'inputs'} changed.` + (payload.frozen_warning ? ` ${payload.frozen_warning}` : '');
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        run.disabled = false;
+      }
+    });
+    box.append(inputs, actions, element('h4', { text: 'Results' }), results);
+    return box;
+  }
+
+  // The visitor's workbook on one card: the verdict, three headline results and
+  // the top three problems up front, everything else folded. Every number is
+  // the engine's; nothing here goes to the narrator.
+  function renderBook(book, done, name, mock) {
+    const verdict = done.verdict || {};
+    const [word, sentence] = VERDICT[verdict.verdict] || [verdict.verdict, ''];
+    const report = done.report;
+    const model = done.model;
+    const block = resultShell('YOUR WORKBOOK', name, mock ? 'Fixture' : report ? `${report.formula_cells.toLocaleString()} formulas` : '');
+    const hero = element('section', { className: 'book-hero' });
+    hero.append(element('p', { className: `book-word book-word-${verdict.verdict}`, text: word }), element('p', { className: 'book-sentence', text: sentence }));
+    block.append(hero);
+    if (model) {
+      const tiles = element('div', { className: 'book-tiles' });
+      keyOutputs(model.outputs).forEach((output) => {
+        const tile = element('div', { className: 'book-tile' });
+        tile.append(element('strong', { text: compactNumber(output.value, output.unit) }), element('span', { text: output.label }));
+        tiles.append(tile);
+      });
+      if (tiles.childElementCount) block.append(tiles);
+    }
+    const issues = report ? topIssues(report.first || []) : [];
+    if (issues.length) {
+      const box = element('section', { className: 'book-issues' });
+      const list = element('ol');
+      issues.slice(0, 3).forEach((issue) => {
+        const line = element('li');
+        const where = issue.cells.length > 2 ? `${issue.cells.slice(0, 2).join(', ')} +${issue.cells.length - 2}` : issue.cells.join(', ');
+        line.append(element('strong', { text: issue.title }), element('span', { text: `${issue.do} (${where})` }));
+        list.append(line);
+      });
+      box.append(element('h3', { text: 'Worth a look' }), list);
+      block.append(box);
+    }
+    if (model) block.append(tryInputs(book, model, done.keep_days));
+    if (report) block.append(findingsSection(report));
+    const checked = foldSection('How it was checked');
+    const reasons = [...(verdict.reasons || []), ...(verdict.unverified || []), ...(verdict.error ? [verdict.error] : [])];
+    if (reasons.length) {
+      const list = element('ul');
+      reasons.forEach((reason) => list.append(element('li', { text: reason })));
+      checked.append(list);
+    }
+    checked.append(element('p', { className: 'check-note', text: 'The X-Ray is a two-page report: how the engine compared every formula with your saved values, and what moved under the stress test.' }));
+    const links = element('p', { className: 'own-actions' });
+    links.append(element('a', { className: 'demo-preset-button', text: 'Open the X-Ray', attrs: { href: `/api/book/${book}/xray`, target: '_blank', rel: 'noopener' } }));
+    checked.append(links);
+    block.append(checked);
+    const mcp = foldSection('Use it from an AI agent (MCP)');
+    mcp.append(element('code', { className: 'own-mcp', text: done.mcp_url }));
+    mcp.append(element('p', { className: 'check-note', text: `Anyone with this link can run your model, up to an hourly limit. The workbook and its results are deleted after ${done.keep_days} days.` }));
+    block.append(mcp);
+    announce(`Your workbook: ${word}`);
+  }
+
+  const POLL_MS = 3000;
+  const POLL_DEADLINE_MS = 10 * 60 * 1000;
+  const RETRY_STATUSES = new Set([429, 502, 503]);
+
+  // Polls until the cloud's checks are done; a busy answer is waited out, not fatal.
+  async function pollBook(book, explain) {
+    const deadline = Date.now() + POLL_DEADLINE_MS;
+    let wait = POLL_MS;
+    while (Date.now() < deadline) {
+      const response = await fetch(`/api/book/${book}?explain=${explain}`);
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload.state === 'done') return payload;
+      if (response.ok) {
+        $('#working-label').textContent = STEP_WORDS[payload.step] || 'Working…';
+        wait = POLL_MS;
+      } else if (RETRY_STATUSES.has(response.status)) {
+        wait = Math.min(wait * 2, 30000);
+      } else {
+        throw new Error(payload.error || `Request failed (${response.status})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    throw new Error('The check is taking longer than ten minutes; try the workbook again later.');
+  }
+
+  const STEP_WORDS = { compiling: 'Compiling the workbook…', checking: 'Stress-testing and checking it…' };
+
+  async function sendWorkbook(file) {
+    if (state.busy || welcomeLeaving) return;
+    if (file.size > CHECK_MAX_BYTES) {
+      showToast('That file is over the 20 MB limit.');
+      return;
+    }
+    await leaveWelcome();
+    const turn = element('div', { className: 'turn user-row' });
+    turn.append(element('div', { className: 'user-turn', text: `Check ${file.name}` }));
+    $('#transcript').append(turn);
+    setBusy(true, 'Sending the workbook…');
+    const explain = $('#own-use-model').checked && state.catalog?.llm_available ? '1' : '0';
+    try {
+      const sent = await fetchJson('/api/book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      const done = await pollBook(sent.book, explain);
+      renderBook(sent.book, done, file.name, sent.mock);
+    } catch (error) {
+      errorResult(error.message, 'The workbook was not checked');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  $('#own-button').addEventListener('click', () => $('#own-file').click());
+  $('#own-file').addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file) sendWorkbook(file);
+  });
+
   /* ---------- wiring ---------- */
 
   $('#model-select').addEventListener('change', (event) => {
