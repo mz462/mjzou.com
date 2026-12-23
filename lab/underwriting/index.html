@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Instrument+Sans:wght@700&family=Newsreader:opsz,wght@6..72,600&display=swap">
 <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
 <link rel="stylesheet" href="/lab/underwriting/static/uw.css">
-<link rel="stylesheet" href="/lab/underwriting/static/workstation.css">
+<link rel="stylesheet" href="/lab/underwriting/static/desk.css">
 <link rel="stylesheet" href="/lab/underwriting/static/site.css">
 <link rel="stylesheet" href="/lab/underwriting/static/demo.css">
 <style>@view-transition { navigation: auto; }</style>
@@ -99,14 +99,9 @@
               <div id="teach-list" class="demo-preset-list"></div>
             </div>
 
-            <div id="own-panel" class="demo-preset-panel">
-              <p class="eyebrow demo-preset-kicker">YOUR OWN WORKBOOK · CHECK IT AND RUN IT</p>
-              <div class="demo-preset-list">
-                <button id="own-button" class="demo-preset-button" type="button">Check my workbook (.xlsx)</button>
-                <input id="own-file" type="file" accept=".xlsx,.xlsm" hidden>
-              </div>
-              <label class="demo-check-note demo-own-consent"><input id="own-use-model" type="checkbox"> Let an AI service read the formulas, labels and values around the first places the check lists, to explain each in a sentence. A sentence with a number your workbook does not hold is dropped.</label>
-              <p class="demo-check-note">The engine compiles your workbook in the cloud, checks its formulas against the values your file saved, stress-tests it with no Excel, and lists the cells worth a second look and its main inputs. Change one and the engine calculates the results; every number comes from your workbook's own formulas. You also get a two-page X-Ray and a private link an AI agent can use to run the model. Your file is not logged; it and its results are deleted after 7 days.</p>
+            <div class="demo-preset-panel">
+              <p class="eyebrow demo-preset-kicker">YOUR OWN WORKBOOK</p>
+              <p class="lede demo-hire"><a href="https://hub.mjzou.com/book" id="ownWorkbook">Drop your model in. A minute later, one page about your deal →</a></p>
             </div>
           </section>
 

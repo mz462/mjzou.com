@@ -34,7 +34,7 @@
       : { results: value };
   }
 
-  // Mirrors the SSE event mapping in server/app.py so demo.js renders agent
+  // Mirrors the SSE event mapping in server/chat_loop.py so demo.js renders agent
   // calls through its existing card renderers.
   function pageEvents(name, args, payload) {
     const results = payload.results;
@@ -66,7 +66,7 @@
         },
       }];
     }
-    if (['search_model_context', 'explain_metric', 'compare_metric_logic'].includes(name)) {
+    if (['search_model_context', 'explain_metric'].includes(name)) {
       return [{
         eventName: 'knowledge_results',
         payload: { tool: name, query: args.query || args.metric || '', results },
